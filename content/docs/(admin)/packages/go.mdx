@@ -64,7 +64,7 @@ func postsPage() *admin.Page {
 					admin.Col("views").Label("Views").Number().Sortable(),
 				).
 				DefaultSort("title", "asc").
-				RecordURL(func(post models.Post) string { return "/admin/posts/" + admin.ToString(post.ID) + "/edit" }), nil
+				RecordURL(func(post models.Post) string { return page.URL("posts.edit", post.ID) }), nil
 		},
 	}
 }
@@ -110,7 +110,7 @@ page.Form("post").Fill(admintest.Bag{"slug": "taken"}).Submit().AssertHasErrors(
 
 ## What it includes
 
-- **The DSL**: fields, layouts, tables (filters, tabs, summaries, export, reorder, soft deletes), actions, stats and charts, with the PHP kitchen-sink page rendering byte-equal.
+- **The DSL**: fields, layouts, tables (filters, tabs, summaries, export, reorder, soft deletes), actions, stats and charts, with the PHP kitchen-sink page rendering byte-equal ([the parity test](https://github.com/DiVotek/tbtop/blob/main/packages/go/admin/kitchensink_test.go)).
 - **The panel**: navigation, chrome, the ⌘K palette, appearance, locales, several panels in one app, panel and page middleware.
 - **The media library** and media picker fields, with image variants and a built-in SVG sanitizer.
 - **Notifications**: the header bell, stored in Laravel's `notifications` table.
