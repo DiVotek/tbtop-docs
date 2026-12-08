@@ -31,11 +31,13 @@ Packages: []laravel.Package{
 },
 ```
 
+`mcp.New` is optional. When it is installed, `Authenticate` is required: it is your function that returns the user for an agent's bearer token, or nil, which answers 401. The app refuses to start without it. The agent then acts with exactly that user's permissions.
+
 The panel serves its own prebuilt client, embedded in the module, so the app needs no Vite build for it. `admin.HostClient()` uses the app's own Vite build instead.
 
 ## A panel and a page
 
-A page is a path with a `View`. `View` runs on every request with a fresh `S` and returns the page's tree. Each page is also a named route (`admin.posts`), so `ctx.URL("posts.edit", id)` builds its path.
+A page is a path with a `View`. `View` runs on every request with a fresh `S` and returns the page's tree. Each page is also a named route, its panel ID plus its path (`admin.posts`, `admin.posts.edit`), and `page.URL("posts.edit", id)` builds a page's path from the name without the panel ID. The example leaves the edit page out.
 
 ```go
 func Admin() *admin.Panel {
