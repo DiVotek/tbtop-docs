@@ -23,7 +23,7 @@ go get github.com/DiVotek/tbtop/packages/go@v__PINNED_VERSION__
 Install a panel as a package in `bootstrap/app.go`:
 
 ```go
-adminPanel := panel.Admin()
+adminPanel := panel.Admin() // your app's panel package, below
 
 Packages: []laravel.Package{
 	admin.New(adminPanel),
