@@ -1,0 +1,128 @@
+---
+title: "Go"
+description: "The Tabletop admin for Laravel for Go: the same pages, wire format and React client, written in Go."
+---
+
+The Go module is the Tabletop admin for a [Laravel for Go](https://laravel.com/go/docs) app. It ports the PHP DSL with Go method names (`->label()` is `.Label()`), speaks the same wire format, and renders through the same React client. It ships from the same release as `tbtop/admin`, tagged `packages/go/v__PINNED_VERSION__`.
+
+It needs Go 1.27 or later. The API reference is the doc comments, on [pkg.go.dev](https://pkg.go.dev/github.com/DiVotek/tbtop/packages/go/admin) or with `go doc` for the version you installed.
+
+## Install
+
+```bash
+go get github.com/DiVotek/tbtop/packages/go@v__PINNED_VERSION__
+```
+
+| Import | What |
+|---|---|
+| `github.com/DiVotek/tbtop/packages/go/admin` | DSL, `Panel`, `Page`, the panel package `admin.New` |
+| `github.com/DiVotek/tbtop/packages/go/admin/mcp` | the [MCP](/docs/integrations/mcp) server, `mcp.New` |
+| `github.com/DiVotek/tbtop/packages/go/admin/admintest` | tests that drive a panel the way the client does |
+| `github.com/DiVotek/tbtop/packages/go/enum` | enum cases, labels and colors, with no import of the admin |
+
+Install a panel as a package in `bootstrap/app.go`:
+
+```go
+adminPanel := panel.Admin() // your app's panel package, below
+
+Packages: []laravel.Package{
+	admin.New(adminPanel),
+	mcp.New(adminPanel, mcp.Config{Authenticate: tokenUser}), // optional: agents over MCP
+},
+```
+
+`mcp.New` is optional. When it is installed, `Authenticate` is required: it is your function that returns the user for an agent's bearer token, or nil, which answers 401. The app refuses to start without it. The agent then acts with exactly that user's permissions.
+
+The panel serves its own prebuilt client, embedded in the module, so the app needs no Vite build for it. `admin.HostClient()` uses the app's own Vite build instead.
+
+## A panel and a page
+
+A page is a path with a `View`. `View` runs on every request with a fresh `S` and returns the page's tree. Each page is also a named route, its panel ID plus its path (`admin.posts`, `admin.posts.edit`), and `page.URL("posts.edit", id)` builds a page's path from the name without the panel ID. The example leaves the edit page out.
+
+```go
+func Admin() *admin.Panel {
+	return &admin.Panel{
+		ID:        "admin",
+		Prefix:    "/admin",
+		Brand:     "My Admin",
+		LoginPath: "/admin/login",
+		User:      func(r *web.Request) any { return models.CurrentUser(r.Context()) },
+		Logout:    auth.Logout,
+		Driver:    admin.SQLDriver{},
+		HostRules: admin.DatabaseHostRules(),
+		Pages:     []*admin.Page{postsPage()},
+	}
+}
+
+func postsPage() *admin.Page {
+	return &admin.Page{
+		Path:  "posts",
+		Title: "Posts",
+		Nav:   &admin.NavEntry{Label: "Posts", Icon: "file-text", Group: "Content"},
+		View: func(s *admin.S, page *admin.PageCtx) (admin.Node, error) {
+			return s.TableFor[models.Post]().
+				Columns(
+					admin.Col("title").Label("Title").Sortable().Searchable(),
+					admin.Col("views").Label("Views").Number().Sortable(),
+				).
+				DefaultSort("title", "asc").
+				RecordURL(func(post models.Post) string { return page.URL("posts.edit", post.ID) }), nil
+		},
+	}
+}
+```
+
+## Typed forms and tables
+
+Field and column names stay strings, as in PHP, and rules are Laravel rule strings checked by the module's own validator. Types come in at the edges:
+
+- **`s.FormFor[F]`** binds a form to an input struct. Its field names are checked against `F`'s JSON names when the page is built, and `OnSubmit` gets the validated input as `F`.
+- **`s.TableFor[M]`** binds a table to a model. `Scope`, `RecordURL`, row actions and `DescriptionUsing` get the full `M`; the wire still carries only the visible columns.
+- **`s.RowAction` / `s.BulkAction`** take the record or records as `M`.
+
+```go
+type PostInput struct {
+	Title string `json:"title"`
+	Slug  string `json:"slug"`
+}
+
+s.FormFor[PostInput]("post",
+	s.Text("title").Label("Title").Required().Rules("max:200"),
+	s.Text("slug").Label("Slug").Required().Unique("posts", "slug"),
+	s.ActionsRow(s.Action("save").Label("Save").Submit()),
+).OnSubmit(func(ctx *admin.ActionCtx, in PostInput) (admin.Outcome, error) {
+	// save in, then:
+	return admin.NewEffects().Notify("Post saved."), nil
+})
+```
+
+A misuse of the DSL, such as an unknown option value or two actions with one name, panics while the page is built: it is a bug in the page. `admintest` catches it in a test.
+
+## Tests
+
+`admintest` visits a page, reads the structure it shipped and calls its real endpoints, so the page gate, authorization and validation all run:
+
+```go
+panel := admintest.New(t, client, "/admin")
+page := panel.Page("posts/{post}/edit", admintest.Params{"post": id}).AssertOK()
+page.Form("post").Fill(admintest.Bag{"slug": "taken"}).Submit().AssertHasErrors("slug")
+```
+
+`CheckPages` on an `admintest.Panel` builds every page of a panel and loads its tables, which catches the panics above.
+
+## What it includes
+
+- **The DSL**: fields, layouts, tables (filters, tabs, summaries, export, reorder, soft deletes), actions, stats and charts, with the PHP kitchen-sink page rendering byte-equal ([the parity test](https://github.com/DiVotek/tbtop/blob/main/packages/go/admin/kitchensink_test.go)).
+- **The panel**: navigation, chrome, the ⌘K palette, appearance, locales, several panels in one app, panel and page middleware.
+- **The media library** and media picker fields, with image variants and a built-in SVG sanitizer.
+- **Notifications**: the header bell, stored in Laravel's `notifications` table.
+- **[MCP](/docs/integrations/mcp)**: the same `search`, `query` and `execute` tools, plus tools of your own.
+- **Client plugins**: field clients and blocks of your own load on top of the prebuilt client, with no rebuild of the admin.
+
+## What differs from Laravel
+
+- **Auth is yours.** The module publishes no login, password reset, verification or two-factor page. A login page is a DSL page with a form that calls `auth.Attempt`; the [demo app](https://github.com/DiVotek/tbtop/tree/main/apps/go-demo) has one.
+- **No `make:` generator** for resources.
+- **Ordered maps** are `admin.KV` entries, because Go maps have no order.
+
+The [demo app](https://github.com/DiVotek/tbtop/tree/main/apps/go-demo) has every page of the PHP demo, written in Go.
