@@ -68,6 +68,10 @@ Variants are encoded as webp by default (`media.conversions.format`) and never u
 ],
 ```
 
+A box profile fits the image inside the box. `'fit' => 'cover'` fills the box exactly instead: the image is cropped around its centre to the box's ratio, still never upscaled. It needs a height, as in `'card' => ['width' => 400, 'height' => 400, 'fit' => 'cover']`.
+
+A JPEG's EXIF orientation is applied before the variants, the format conversion and the stored width and height, so phone photos no longer come out on their side. After changing profiles, `php artisan tbtop:media-regenerate` builds the missing variants for media uploaded earlier.
+
 If you published `config/tbtop-admin.php` before v0.7.2, your copy still lists only `thumb`, and only `thumb` is generated. Copy the `sm`, `md` and `lg` lines from the package's config to get the responsive variants.
 
 Each variant is recorded in the media item's `sizes`, and the library's JSON returns it there with its URL, width, height and MIME type. SVGs get no variants.

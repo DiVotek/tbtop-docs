@@ -186,6 +186,8 @@ $s->form('settings', [
 
 ## Rich text with embedded blocks
 
+**Tables, dividers and alignment.** Every richtext edits tables (insert, add or remove rows and columns, a header row), dividers and block alignment, with nothing to enable. The toolbar has a table menu, a divider button and an alignment menu; the slash menu offers Table and Divider, and typing `---` inserts a divider. In the stored editor state a table is a `table` node of `tablerow` and `tablecell` nodes (`headerState` marks a header cell), a divider is `horizontalrule`, and alignment is the block's `format`: `left`, `center`, `right`, `justify`, or `''` for the default. The read-only view renders all three, and MCP agents may write them.
+
 **Links.** A URL or email typed or pasted into a richtext field becomes a link: `http(s)://` as typed, a bare `www.` address with `https://`, an email as `mailto:`. Text in a code block stays plain, and the toolbar's link dialog still sets any other link.
 
 `richtext()->embeds()` lets editors drop structured blocks between paragraphs: a callout, a quote with an author, a product card. Each block kind is an `Embed` with an ordinary field list. Editors insert one from the slash menu ("Blocks") or the toolbar's "Block" button, and edit its data in a modal form:
@@ -201,7 +203,7 @@ $s->richtext('body')->label('Body')->embeds([
 ])->maxEmbeds(10),
 ```
 
-`summary('title')` names the field shown as the card's one-line summary; without it the card shows the label. In the stored editor state each block is a root-level node `{type: 'embed', version: 1, id, kind, data}`, where `data` holds only the declared fields. Render it on your site by walking the document and switching on `kind`.
+`summary('title')` names the field shown as the card's one-line summary; without it the card shows the label. An option field there (select, multiple select, radio, checkbox list, toggle buttons, relation) shows its picked labels joined with ", " rather than ids, and so does a collapsed repeater row titled by `Repeater::summary()`. A select with `query()` is looked up once for all rows, a relation once per value, and a value with no label stays its id. In the stored editor state each block is a root-level node `{type: 'embed', version: 1, id, kind, data}`, where `data` holds only the declared fields. Render it on your site by walking the document and switching on `kind`.
 
 - **Validated twice.** The modal's Apply validates against the embed's fields on the server and shows errors in the modal. Saving the form validates every embed again, along with `maxEmbeds()` and unique ids, and reports a failure on the richtext field — per locale for a `translatable()` richtext.
 - **Unknown kinds are kept.** A block whose kind the field no longer declares renders as "Unknown block" and saves untouched; pasting it into a field that does not declare it drops it.
