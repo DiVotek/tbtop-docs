@@ -5,7 +5,7 @@ description: "The Tabletop admin for Laravel for Go: the same pages, wire format
 
 The Go module is the Tabletop admin for a [Laravel for Go](https://laravel.com/go/docs) app. It ports the PHP DSL with Go method names (`->label()` is `.Label()`), speaks the same wire format, and renders through the same React client. It ships from the same release as `tbtop/admin`, tagged `packages/go/v__PINNED_VERSION__`.
 
-It needs Go 1.27 or later. The API reference is the doc comments, on [pkg.go.dev](https://pkg.go.dev/github.com/DiVotek/tbtop/packages/go/admin) or with `go doc` for the version you installed.
+It needs Go 1.27 or later and `go.laravel.com` v0.3.0 or later; it runs on v0.4 too, which the demo app uses. The API reference is the doc comments, on [pkg.go.dev](https://pkg.go.dev/github.com/DiVotek/tbtop/packages/go/admin) or with `go doc` for the version you installed.
 
 ## Install
 
@@ -114,7 +114,7 @@ page.Form("post").Fill(admintest.Bag{"slug": "taken"}).Submit().AssertHasErrors(
 
 - **The DSL**: fields, layouts, tables (filters, tabs, summaries, export, reorder, soft deletes), actions, stats and charts, with the PHP kitchen-sink page rendering byte-equal ([the parity test](https://github.com/DiVotek/tbtop/blob/main/packages/go/admin/kitchensink_test.go)).
 - **The panel**: navigation, chrome, the ⌘K palette, appearance, locales, several panels in one app, panel and page middleware.
-- **The media library** and media picker fields, with image variants and a built-in SVG sanitizer.
+- **The media library** and media picker fields, with image variants (`Fit: admin.FitCover` crops a variant to its box), EXIF orientation and a built-in SVG sanitizer. `Panel.LinkMedia` adds a file stored elsewhere, such as a platform's product photos with their ready-made sizes, to the library without copying it; with a `Key` it is an upsert, so a sync can link a whole catalogue again.
 - **Notifications**: the header bell, stored in Laravel's `notifications` table.
 - **[MCP](/docs/integrations/mcp)**: the same `search`, `query` and `execute` tools, plus tools of your own.
 - **Client plugins**: field clients and blocks of your own load on top of the prebuilt client, with no rebuild of the admin.

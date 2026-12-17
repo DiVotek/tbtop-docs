@@ -121,6 +121,21 @@ The group itself is display-only; its children are the real fields. `searchable(
 
 There is no PHP setting for this: the order in `columns()` stays the default, and nothing reaches the server. A column you add later goes to the end of a user's saved order, and the leading `sticky()` columns never move. A table without the Columns menu keeps the declared order: `columnToggle(false)` tables can still be resized, embedded ones cannot.
 
+**Narrow tables.** `visibleFrom()` hides a column by default while the table is narrower than a breakpoint, so a phone or a table in a side panel shows only the columns that matter:
+
+```php
+Column::make('views')->label('Views')->number()->visibleFrom('md'),
+```
+
+| Breakpoint | Table width |
+|---|---|
+| `sm` | 24rem |
+| `md` | 28rem |
+| `lg` | 32rem |
+| `xl` | 36rem |
+
+The width is the table's own, not the window's (Tailwind's `@container` sizes), so a table beside the sidebar, in a modal or in a relation manager behaves the same at the same width. It only sets the default: below the breakpoint the Columns menu shows the column unticked, and ticking it is a choice saved like any other that wins at every width. It works without `toggleable()`; with `toggleable(true, true)` the column stays hidden at every width until the user turns it on. Exports ignore it. Any value but `sm`, `md`, `lg` or `xl` throws `InvalidArgumentException`.
+
 ### Sticky columns
 
 A wide table scrolls sideways inside its frame. `sticky()` pins a column to the left edge, so the row stays identifiable while the rest slides under it:
