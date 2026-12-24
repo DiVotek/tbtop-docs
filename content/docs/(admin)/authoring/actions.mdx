@@ -24,6 +24,8 @@ is never registered, so its endpoint answers 404.
 | On checked rows | `->bulkActions([...])` |
 | Inside a form or modal | an `actionsRow` as a child of the form |
 
+**Names are unique per page.** Endpoints find forms, actions, tables, charts and stats by name alone, so two of one kind under one name throw a `LogicException` while the page is built. Two tables that each carry `DeleteAction::make($s, …)` both get the default name `delete`: pass `name:` to one of them. An action no endpoint answers (a `url()`, a `submit()`, a `custom()` client handler such as `ExportAction`) may repeat, and an entry hidden by `when(false)` never clashes.
+
 ## Server actions
 
 `handle()` takes a closure and a `needs` list. `needs` decides what the client collects
@@ -78,10 +80,7 @@ The same pair, `url()` plus `openUrlInNewTab()`, is how every link-shaped builde
 written: nav items, palette commands, notification actions, stat cards, sections and list
 rows.
 
-<Callout type="warn" title="Deprecated in v0.5.6">
-  `visit($href, newTab: true)`, `newTab()` and `openInNewTab()` still work but raise an
-  `E_USER_DEPRECATED` and are removed in 1.0. Write `url($href)->openUrlInNewTab()` instead.
-</Callout>
+`visit()`, `newTab()` and `openInNewTab()` were removed in 0.10; see [Upgrade to 0.10](/docs/getting-started/upgrade-0-10).
 
 ## Row and bulk actions
 

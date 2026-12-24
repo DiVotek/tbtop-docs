@@ -231,6 +231,28 @@ Every tool error is JSON with the same shape:
 
 `errors` is present for validation failures. Other errors carry only a `message`: a missing or rejected user (`Unauthenticated.`), a denied page gate (`Forbidden: …`), a record that does not exist (`Record not found: …`), the message of a 4xx your code aborts with, a page called without the params it needs, an unknown page or executable, or one that is not executable for this user, such as an action whose `->authorize()` fails or that `->mcp(false)` hides. A param that contains `/`, `?` or `#` is refused, so a value cannot steer a call onto another page's route. An unexpected server failure is logged and answered `Server error; see the application log.` without leaking exception text. A disallowed browser `Origin` is `403` with a JSON-RPC error before auth runs. A page whose `view()` throws while `search` lists it stays in the list with an `error` instead of its executables, and the exception is logged.
 
+## Codemode: the `run` tool
+
+<Callout type="warn" title="Experimental, Node and Go only">
+  The tool's name, arguments and answer may change in a minor. The PHP package ships without it.
+</Callout>
+
+An agent that edits fifty records spends fifty round trips. With codemode the server adds a `run` tool: the agent sends the body of a JavaScript function, and the script calls the other tools as `admin.search(args)`, `admin.query(args)` and `admin.execute(args)`. Each answers what the tool answers, behind the same auth and the same checks; a refusal throws an `Error` whose message is the tool's JSON answer. The tool's description declares `admin` with types taken from the other tools' input schemas.
+
+```ts
+// Node
+import { quickjsEngine } from "@tbtop/admin/quickjs"; // npm i quickjs-emscripten
+
+mcp: { authenticate, codemode: { engine: quickjsEngine() } },
+```
+
+```go
+// Go
+mcp.Config{Authenticate: tokenUser, Codemode: &mcp.Codemode{}}
+```
+
+Every run gets a fresh sandbox (QuickJS in Node, moejs in Go) with no network, files, timers or host globals and a 64 MiB heap, a 20-second limit and at most 500 tool calls by default. A run answers `{result, logs, calls}`. There is no transaction: each call takes effect as it returns, so a script stopped halfway leaves its earlier calls done. A caller limited to read tools stays limited inside `run`, since every call goes through the same checks.
+
 ## Security
 
 The agent is trusted to act for its user; what it reads and what it is sent are not.

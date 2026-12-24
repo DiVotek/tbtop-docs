@@ -188,6 +188,12 @@ $s->form('settings', [
 
 **Tables, dividers and alignment.** Every richtext edits tables (insert, add or remove rows and columns, a header row), dividers and block alignment, with nothing to enable. The toolbar has a table menu, a divider button and an alignment menu; the slash menu offers Table and Divider, and typing `---` inserts a divider. In the stored editor state a table is a `table` node of `tablerow` and `tablecell` nodes (`headerState` marks a header cell), a divider is `horizontalrule`, and alignment is the block's `format`: `left`, `center`, `right`, `justify`, or `''` for the default. The read-only view renders all three, and MCP agents may write them.
 
+**Images.** `richtext('body')->images()` lets editors put pictures from the panel's media library into the text: the toolbar's Image button, `/image` in the slash menu, or a file dropped or pasted into the editor, which uploads to the library. It needs the media library. A picture is stored as `{type: "image", version: 1, mediaId, src, alt}`: render `mediaId` on the site, since `src` is only the editor's preview. An empty `alt` means the media item's own alt text. A stored picture still loads in a richtext without `images()`.
+
+```php
+$s->richtext('body')->label('Body')->images(),
+```
+
 **Links.** A URL or email typed or pasted into a richtext field becomes a link: `http(s)://` as typed, a bare `www.` address with `https://`, an email as `mailto:`. Text in a code block stays plain, and the toolbar's link dialog still sets any other link.
 
 `richtext()->embeds()` lets editors drop structured blocks between paragraphs: a callout, a quote with an author, a product card. Each block kind is an `Embed` with an ordinary field list. Editors insert one from the slash menu ("Blocks") or the toolbar's "Block" button, and edit its data in a modal form:
@@ -399,7 +405,7 @@ $s->media('gallery_ids')->label('Gallery')
     ->rules('nullable|array'),
 ```
 
-With `multiple()` the value is an array of ids in the order shown, so the first id can serve as the cover. `variant('preview')` replaces the default Choose button with a large clickable preview; it applies only to single selection. Library-wide settings — disk, accepted types, size limit, image conversions — live under the `media` key of `config/tbtop-admin.php`, not on the field. To render a picked item, load the `Media` row and build the URL from its `disk` and `path`. Its `sizes` column holds the generated variants, keyed by profile name, each with its `path`, `width`, `height` and `mime`; [Deploy](/docs/getting-started/deploy#image-variants) lists the default profiles.
+A picked file shows as a row: thumbnail, name, type, dimensions for an image, size, a Replace button and a clear button. With `multiple()` the files are the same rows in a list with an Add row, and the value is an array of ids in the order shown, so the first id can serve as the cover. `collapsible()` gives a multiple picker a header with the file count, the first thumbnails and the total size that folds the list; `collapsed()` starts it folded. `variant('preview')` replaces the single row with a large clickable preview; it applies only to single selection. Library-wide settings — disk, accepted types, size limit, image conversions — live under the `media` key of `config/tbtop-admin.php`, not on the field. To render a picked item, load the `Media` row and build the URL from its `disk` and `path`. Its `sizes` column holds the generated variants, keyed by profile name, each with its `path`, `width`, `height` and `mime`; [Deploy](/docs/getting-started/deploy#image-variants) lists the default profiles.
 
 Pick `upload` when the file belongs to one record and nothing else. Pick `media` when editors should reuse files across records.
 

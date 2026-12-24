@@ -19,10 +19,11 @@ Keep `@tbtop/admin` and `@tbtop/inertia-admin` on the same version, as with the 
 | Import | What |
 |---|---|
 | `@tbtop/admin` | DSL, `createAdmin`, `createPanels`, sessions, Inertia helpers, `memoryDisk`, `r2Disk` |
-| `@tbtop/admin/kysely` | `kyselyDriver`, `kyselyRules`, `kyselyNotifications` (peer: `kysely`) |
+| `@tbtop/admin/kysely` | `kyselyDriver`, `kyselyRules`, `kyselyNotifications`, `kyselyUsers`, `kyselyMedia`, `createMediaTables` (peer: `kysely`) |
 | `@tbtop/admin/memory` | `memoryDriver`, `memoryQuery` for tests and prototypes |
 | `@tbtop/admin/local-disk` | `localDisk(root, baseUrl)`, uploads on the filesystem |
-| `@tbtop/admin/sharp` | `sharpImages(sharp)`, image conversion with your own `sharp` |
+| `@tbtop/admin/sharp` | `sharpImages(sharp)` and `sharpMedia(sharp)`, image conversion and media variants with your own `sharp` |
+| `@tbtop/admin/quickjs` | `quickjsEngine()`, the sandbox for the MCP [`run` tool](/docs/integrations/mcp#codemode-the-run-tool) (peer: `quickjs-emscripten`) |
 | `@tbtop/admin/testing` | `testAdmin()`, the [testing API](/docs/authoring/testing) |
 
 ## A page and a panel
@@ -60,6 +61,53 @@ Bun.serve({ fetch: async (req) => (await admin.handle(req)) ?? new Response("Not
 
 The client boots with the same `createInertiaApp` call a Laravel host uses.
 
+## Sign-in pages
+
+`createAdmin({ auth })` serves the pages PHP's `admin:install --auth --2fa` scaffolds, over your users store and password hasher:
+
+```ts
+createAdmin({
+	// ...
+	auth: {
+		users: kyselyUsers(db), // Laravel's users table, Fortify's 2FA columns
+		passwords: { hash: (p) => Bun.password.hash(p), verify: (p, h) => Bun.password.verify(p, h) },
+		secret: process.env.APP_KEY, // 32+ chars: signs links, encrypts 2FA secrets
+		appUrl: process.env.APP_URL, // origin of mailed links
+		mail: {
+			resetPassword: (user, url) => mailer.send(user.email, "Reset your password", url),
+			verifyEmail: (user, url) => mailer.send(user.email, "Verify your email", url),
+		},
+		emailVerification: true, // off by default
+		twoFactor: true, // off by default
+	},
+});
+```
+
+| Option | Pages | Default |
+|---|---|---|
+| `login` | `login`; `POST {prefix}/logout` signs out | always |
+| `passwordReset` | `forgot-password`, `reset-password/$token` | on when `mail.resetPassword` is set |
+| `profile` | `profile`, first in the user menu | on |
+| `emailVerification` | `verify-email` and its signed link | off |
+| `twoFactor` | `two-factor-challenge`, a section on the profile | off |
+
+## Media library
+
+`mediaLibraryPage()`, the `media` picker field and the `{prefix}/api/media` API run on PHP's routes and JSON, so the same client works unchanged. Folders, variants, URL import behind an SSRF guard and regenerate are included; the tables are Laravel's `tbtop_media` tables.
+
+```ts
+await createMediaTables(db);
+
+createAdmin({
+	prefix: "/admin",
+	pages: [mediaLibraryPage(), ...pages],
+	disks: { public: localDisk("storage/app/public", "/storage") },
+	media: { store: kyselyMedia(db), images: sharpMedia(sharp) },
+});
+```
+
+The options mirror `config('tbtop-admin.media')`: [Media library](https://github.com/DiVotek/tbtop/blob/main/packages/node/docs/media.md) in the package docs lists them.
+
 ## What it includes
 
 - **The DSL**: every PHP builder and method, held to the PHP package by a byte-equal copy of the contract fixture and a method-parity test.
@@ -70,10 +118,9 @@ The client boots with the same `createInertiaApp` call a Laravel host uses.
 
 ## What differs from Laravel
 
-- **Auth is yours.** The package publishes no login, profile, verification or two-factor page and has no guard. A login page writes the user into the session.
+- **Auth pages come from `auth`**, not from published files, and there is no guard: without `auth`, a login page writes the user into the session itself.
 - **Data goes through a `QueryDriver`**, not Eloquent: Kysely and an in-memory driver ship. Model binding and soft-delete tabs are your code.
 - **`relation()->creatable()` needs its closure**, because the driver does not insert rows.
-- **No media library**: the `upload` field only, with optional image conversion through `sharp`.
 - **Presentation closures**: `view` already runs per request, so pass computed values. Only `disabled()` takes a closure, as in PHP.
 
 The complete list is in [Differences from the PHP package](https://github.com/DiVotek/tbtop/blob/main/packages/node/docs/differences.md).
