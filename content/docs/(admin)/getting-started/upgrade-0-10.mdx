@@ -1,0 +1,101 @@
+---
+title: "Upgrade to 0.10"
+description: "What to change in a host when moving from tbtop/admin 0.9 to 0.10.1: duplicate names fail, deprecated aliases are gone, and Go and Rust need the 0.5 frameworks."
+---
+
+0.10.1 is the first release of the 0.10 line; 0.10.0 was never published. It is the last breaking release before 1.0. The repository keeps the same steps in [UPGRADE.md](https://github.com/DiVotek/tbtop/blob/main/UPGRADE.md).
+
+Before upgrading, read the host's `deprecations` log channel: every call it lists is removed in this release.
+
+Bump all packages in one change:
+
+```bash
+composer require tbtop/admin:__PINNED_VERSION__
+npm install --save-exact @tbtop/inertia-admin@__PINNED_VERSION__
+# Node hosts: npm install --save-exact @tbtop/admin@__PINNED_VERSION__
+# Go hosts:   go get github.com/DiVotek/tbtop/packages/go@v__PINNED_VERSION__
+```
+
+## Duplicate form, action, table, chart and stat names fail the page build
+
+Endpoints resolve these by name alone, so a second registration under a name used to replace the first one silently (the last one won in PHP and Node). Two tables that each carry `DeleteAction::make($s, …)` both got the name `delete`, and both Delete buttons ran one handler with the other table's row ids. Now the page throws a `LogicException` (PHP) or an `Error` (Node) while it is built, naming the kind and the name:
+
+```
+Duplicate action name "delete" on one page: endpoints resolve actions by name, …
+```
+
+Give each a distinct name, for example `DeleteAction::make($s, $using, name: 'delete-page')` (`DeleteAction.make(s, using, { name: "delete-page" })` in Node). Two exceptions keep working: an action no endpoint answers (no `handle()`, no `query()`: a `url()`, a `submit()`, an `ExportAction`) may repeat, so one Save/Cancel footer can sit in two forms and a header and a bulk `ExportAction` can both keep the name `export`; and a `when(false)` entry neither clashes with an included one nor hides it.
+
+## Go: laravel-go v0.5.0 and Rust: laravel-rust 0.5 are required
+
+`packages/go` now requires `go.laravel.com` v0.5.0 (was v0.3.0) and `tbtop-admin` requires `laravel-rust` 0.5 (was 0.4): both bring the frameworks' translations, which the panel now uses. Upgrade the framework first, following its own guide (`docs/upgrade.md` in the module or the crate; for Go from v0.3 that is the v0.4 and the v0.5 sections, such as `Mailable.Build` and `Notification.Messages` taking a `context.Context`), then the panel.
+
+Every panel request now runs in the panel's UI locale, so the framework's own text follows it: the reset and verification mails, framework validation, and `lang.Get` / `lang::get!` in your pages. Panel labels, titles, option labels and validation messages are translated through the app's `lang/*.json` (text without a translation is shown as written); `laravel lang:publish uk` writes Laravel's validation templates for you to translate; the Go module already ships them in Ukrainian.
+
+## Go: `Panel.Strings`, `Panel.Messages` and `Panel.ValidationMessages` are removed
+
+The panel reads every text from the app's lang files, as any Laravel for Go package does. Move each dictionary into `lang/<locale>.json` (create the file with `laravel lang:publish <locale>`):
+
+- `Panel.Strings["en"]["blocks.hero"] = "Hero"` becomes `"blocks.hero": "Hero"` in `lang/en.json`. A locale without the key falls back to `APP_FALLBACK_LOCALE`, not to `Panel.Locale`'s dictionary.
+- `Panel.Messages["uk"]["action.save"] = "…"` becomes `"tbtop-admin::action.save": "…"`: the panel's own keys sit under the `tbtop-admin::` prefix there, so they can't collide with the app's keys. A key outside the package's catalog no longer reaches the client's `tbtop.messages`.
+- `Panel.ValidationMessages["uk"]["required"] = "…"` becomes a translation of Laravel's English template, `"The :attribute field is required.": "…"`. `ValidateOptions.Messages` still overrides one form's messages by rule.
+
+`Ctx.Messages`, `Ctx.Strings`, `Ctx.ValidationMessages` and `Panel.StringsFor` are gone with them.
+
+## Deprecated link and pagination aliases are removed
+
+Each of these raised an `E_USER_DEPRECATED` since 0.7 or 0.8; read the host's `deprecations` log channel to find the calls. The replacements behave the same.
+
+| Removed | Write instead |
+| --- | --- |
+| `TableBuilder::perPage($n)` | `->paginate($n)` (pass the per-page options as the second argument) |
+| `ActionBuilder::visit($href)` | `->url($href)` |
+| `ActionBuilder::visit($href, newTab: true)` | `->url($href)->openUrlInNewTab()` |
+| `NavItem::newTab()` | `->openUrlInNewTab()` |
+| `Command::openInNewTab()` | `->openUrlInNewTab()` |
+| `NotificationAction::openInNewTab()` | `->openUrlInNewTab()` |
+| `Stat::openInNewTab()` | `->openUrlInNewTab()` |
+
+The testing API's `->perPage()` on a table tester is not affected.
+
+## `section()` no longer takes `'action'`
+
+The `'action' => ['label' => …, 'url' => …]` option now throws `InvalidArgumentException`, also when its value is `null`. Use a header action:
+
+```php
+$s->section(['title' => 'Pages', 'actions' => [
+    $s->action('open-pages')->label('Open pages')->url('/admin/pages')->link()->size('sm'),
+]], [...]);
+```
+
+On the client, a hand-built section payload's `options.action` is no longer rendered, and the `action` key is gone from the `s.section()` builder type.
+
+## `badge()` no longer takes a bare color
+
+A badge map entry must be a descriptor array. `['paid' => Color::Success]` or `['paid' => 'success']` now throws `InvalidArgumentException`:
+
+```php
+Column::make('status')->badge(['paid' => ['color' => Color::Success]]);
+```
+
+## `registerTableIcon` is removed from `@tbtop/inertia-admin`
+
+Import `registerIcon` instead; it takes the same arguments.
+
+## Go: MCP `describe("<namespace>")` lists operations without their types
+
+The codemode `run` tool's `describe("<namespace>")` now lists a namespace's operations by name and summary only. A script that relied on it for argument and answer types reads `describe("<operation>")`, or several at once with `describe(["<op>", "<op>"])`, before calling them. The registry is experimental; only Go has it.
+
+## Go: rebuild WebP variants once
+
+Variants made from a lossy WebP original came out washed out (white as light grey, black as dark grey) before 0.10.1. Rebuild them once after upgrading, from a command or a one-off job:
+
+```go
+res, err := panel.RegenerateMedia(ctx, nil, true) // nil = every profile, true = rebuild existing
+if err != nil {
+	return err
+}
+log.Printf("rebuilt %d media, %d variants, %d failed", res.Media, res.Variants, len(res.Failed))
+```
+
+Only a Go site with a media library and WebP uploads needs this; PHP and Node were not affected.

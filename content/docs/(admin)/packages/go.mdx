@@ -5,13 +5,32 @@ description: "The Tabletop admin for Laravel for Go: the same pages, wire format
 
 The Go module is the Tabletop admin for a [Laravel for Go](https://laravel.com/go/docs) app. It ports the PHP DSL with Go method names (`->label()` is `.Label()`), speaks the same wire format, and renders through the same React client. It ships from the same release as `tbtop/admin`, tagged `packages/go/v__PINNED_VERSION__`.
 
-It needs Go 1.27 or later and `go.laravel.com` v0.3.0 or later; it runs on v0.4 too, which the demo app uses. The API reference is the doc comments, on [pkg.go.dev](https://pkg.go.dev/github.com/DiVotek/tbtop/packages/go/admin) or with `go doc` for the version you installed.
+It needs Go 1.27 or later and `go.laravel.com` v0.5.0 or later, for its `lang` package. The API reference is the doc comments, on [pkg.go.dev](https://pkg.go.dev/github.com/DiVotek/tbtop/packages/go/admin) or with `go doc` for the version you installed.
 
 ## Install
 
 ```bash
 go get github.com/DiVotek/tbtop/packages/go@v__PINNED_VERSION__
 ```
+
+Then set the panel up from the app's root:
+
+```bash
+go run github.com/DiVotek/tbtop/packages/go/cmd/tbtop install
+go mod tidy
+go run . migrate
+go run . admin:user --email you@example.com
+```
+
+`install` writes `panel/panel.go` (the panel at `/admin`, with sign-in, password reset, profile and email verification from `adminauth`) and `panel/dashboard.go`, adds an `admin:user` command that creates a user who can sign in, and lists the panel in `bootstrap/app.go`'s `Packages`. `--2fa` adds two-factor sign-in and `--media` the media library, each with its migration; `--no-auth` leaves sign-in to the app and `--prefix` moves the panel. It only adds files: an existing one stays as it is unless `--force`, and a second run changes nothing.
+
+### Resource generator
+
+```bash
+go run . make:tbtop-resource Post   # --group Content, --no-nav, --table, --force
+```
+
+It writes `panel/posts.go`: a list with search, sort and bulk delete, and create and edit pages whose fields and rules come from the table's columns, with `unique` and `exists` from its indexes and foreign keys and a relation picker where the foreign table has a model. It lists the pages in the panel. Without a `models.Post` it writes one from the table; before the migration ran, it reads the columns from `models.Post` instead. A table with `deleted_at` gets Trashed and All tabs. The output is plain app code to edit, as with the [PHP generator](/docs/getting-started/resource-generator).
 
 | Import | What |
 |---|---|
@@ -72,6 +91,25 @@ func postsPage() *admin.Page {
 }
 ```
 
+## Sign-in and profile
+
+The `adminauth` package serves the pages PHP's `admin:install --auth` scaffolds: sign-in, password reset, email verification (when the user type implements `auth.MustVerifyEmail`), a profile page and, with `TwoFactor`, TOTP two-factor with recovery codes. It sets the panel's `User`, `LoginPath` and `Logout` for you.
+
+```go
+admin.Panel{
+	// ...
+	Packages: []admin.Package{&adminauth.Auth[models.User]{TwoFactor: true}},
+}
+```
+
+Two-factor needs four columns on `users`: add `adminauth.TwoFactorMigration` to the app's migrations. `ProfileOnly` keeps the app's own sign-in and adds only the profile page.
+
+## Languages
+
+`Locales` are the panel's UI languages; the module ships `en` and `uk`. Every panel request runs in the language the user picked, so `lang.Get` in your pages, the framework's messages and the reset and verification mails follow it. Write labels, titles and option labels in English and translate them in the app's `lang/uk.json`, like any other text of the app; validation messages read the same files. The module ships Ukrainian for Laravel's own messages (validation, sign-in and reset texts, the mails), so a Ukrainian panel shows its errors in Ukrainian out of the box. A line you fill in the app's lang file wins over the module's.
+
+The panel's own words ("Save", "Delete", the table's texts) are keys such as `action.save` under the `tbtop-admin::` prefix. Override one in the app's lang file for that language, `"tbtop-admin::action.save": "Store"` in `lang/en.json`, or add a language with a new file holding the keys. A key the file leaves out keeps the module's text.
+
 ## Typed forms and tables
 
 Field and column names stay strings, as in PHP, and rules are Laravel rule strings checked by the module's own validator. Types come in at the edges:
@@ -116,13 +154,12 @@ page.Form("post").Fill(admintest.Bag{"slug": "taken"}).Submit().AssertHasErrors(
 - **The panel**: navigation, chrome, the ⌘K palette, appearance, locales, several panels in one app, panel and page middleware.
 - **The media library** and media picker fields, with image variants (`Fit: admin.FitCover` crops a variant to its box), EXIF orientation and a built-in SVG sanitizer. `Panel.LinkMedia` adds a file stored elsewhere, such as a platform's product photos with their ready-made sizes, to the library without copying it; with a `Key` it is an upsert, so a sync can link a whole catalogue again.
 - **Notifications**: the header bell, stored in Laravel's `notifications` table.
-- **[MCP](/docs/integrations/mcp)**: the same `search`, `query` and `execute` tools, plus tools of your own.
+- **[MCP](/docs/integrations/mcp)**: the same `search`, `query` and `execute` tools, plus tools of your own, the experimental [`run` tool](/docs/integrations/mcp#codemode-the-run-tool) and an experimental operations registry (`mcp.NewOp`) that serves a package's typed operations to `run` and as HTTP routes.
+- **Sign-in pages, an install command and a resource generator**, as above.
 - **Client plugins**: field clients and blocks of your own load on top of the prebuilt client, with no rebuild of the admin.
 
 ## What differs from Laravel
 
-- **Auth is yours.** The module publishes no login, password reset, verification or two-factor page. A login page is a DSL page with a form that calls `auth.Attempt`; the [demo app](https://github.com/DiVotek/tbtop/tree/main/apps/go-demo) has one.
-- **No `make:` generator** for resources.
 - **Ordered maps** are `admin.KV` entries, because Go maps have no order.
 
 The [demo app](https://github.com/DiVotek/tbtop/tree/main/apps/go-demo) has every page of the PHP demo, written in Go.
