@@ -96,7 +96,7 @@ The admin gets its own entry, view and stylesheet so that your public frontend d
 
 After writing the files, `admin:install` prints four steps. It does not do them for you because they edit files the package does not own.
 
-**1. Add the admin entry to Vite's input list** in `vite.config.ts`:
+**1. Add the admin entry to Vite's input list** in `vite.config.ts` (`vite.config.js` in a fresh Laravel skeleton):
 
 ```ts
 import tailwindcss from "@tailwindcss/vite";
@@ -119,7 +119,7 @@ export default defineConfig({
 });
 ```
 
-The `input` line is the one `admin:install` prints. Keep whatever inputs your app already has and append `resources/js/admin.tsx`. If your app has no `resources/js/app.tsx`, do not list it, or the build fails on a missing input. `admin.css` is imported by `admin.tsx`, so it does not need its own input entry. The `dedupe` line stops Vite from bundling two copies of React or Inertia when a dependency resolves its own.
+The `input` line is the one `admin:install` prints. Keep whatever inputs your app already has and append `resources/js/admin.tsx`. A fresh Laravel skeleton has `resources/js/app.js`, not `app.tsx`: list the file your app has, or the build fails on a missing input. A skeleton's `vite.config.js` also loads its fonts through `laravel({ fonts })`; keep that option if your public pages use it. `admin.css` is imported by `admin.tsx`, so it does not need its own input entry. The `dedupe` line stops Vite from bundling two copies of React or Inertia when a dependency resolves its own.
 
 **2. Point the panel at the published root view.** The panel's root view defaults to `app`, so without this step admin pages render through your main layout and load the wrong bundle. In the panel's `configure()` method:
 
@@ -183,7 +183,7 @@ resolve: async (name) => {
 
 - **Only one Inertia app per page load.** The admin bundle resolves only `admin/*` components. An Inertia visit from an admin page to a page rendered by your main `app.tsx`, or the other way round, fails in the browser. Keep screens that admin users reach inside the panel, including the login page. Redirects that leave the panel should be full page loads.
 - **Classes written in PHP need an `@source` line.** If your pages live outside `app/`, or a package of yours writes admin classes, add one `@source` line per directory to `resources/css/admin.css`. Without it, those classes compile to nothing.
-- **No Facade to import.** The package's `composer.json` declares an `Admin` alias, but v0.8.1 ships no facade class behind it. Everything is configured through the panel class and page classes.
+- **No Facade to import.** The package's `composer.json` declares an `Admin` alias, but the package ships no facade class behind it. Everything is configured through the panel class and page classes.
 
 ## Next steps
 

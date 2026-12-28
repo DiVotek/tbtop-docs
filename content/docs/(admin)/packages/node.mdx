@@ -59,7 +59,39 @@ export const admin = createAdmin({
 Bun.serve({ fetch: async (req) => (await admin.handle(req)) ?? new Response("Not found", { status: 404 }) });
 ```
 
-The client boots with the same `createInertiaApp` call a Laravel host uses.
+The client boots with the same `createInertiaApp` call a Laravel host uses. Its stylesheet, `@tbtop/inertia-admin/styles.css`, is Tailwind v4 source, not built CSS, so your Vite build compiles it: without `@tailwindcss/vite` the panel renders as unstyled text.
+
+```bash
+npm install -D vite @vitejs/plugin-react tailwindcss @tailwindcss/vite
+```
+
+```ts
+// vite.config.ts
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+	base: "/build/", // viteTags() links the built files under /build/ by default
+	plugins: [react(), tailwindcss()],
+	resolve: { dedupe: ["react", "react-dom", "@inertiajs/react"] },
+	// In production viteTags({ entry, manifest }) reads the manifest; serve public/build at /build/.
+	build: { manifest: true, outDir: "public/build", rollupOptions: { input: "src/client.tsx" } },
+});
+```
+
+```tsx
+// src/client.tsx
+import "@tbtop/inertia-admin/styles.css";
+import { createInertiaApp } from "@inertiajs/react";
+import { AdminErrorPage, AdminPage } from "@tbtop/inertia-admin";
+import { createRoot } from "react-dom/client";
+
+void createInertiaApp({
+	resolve: (name) => (name === "admin/error" ? AdminErrorPage : AdminPage),
+	setup: ({ el, App, props }) => createRoot(el!).render(<App {...props} />),
+});
+```
 
 ## Sign-in pages
 
